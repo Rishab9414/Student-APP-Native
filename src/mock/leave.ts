@@ -1,0 +1,43 @@
+import { LeaveRequestItem } from '@/types/teacher';
+
+export const MOCK_LEAVE_REQUESTS: LeaveRequestItem[] = [
+  {
+    id: 'lv-1',
+    applicantId: 'tch-priya',
+    applicantRole: 'teacher',
+    applicantName: 'Priya Sharma',
+    fromDate: '2026-12-24',
+    toDate: '2026-12-24',
+    reason: 'Family wedding ceremony',
+    leaveType: 'Casual Leave',
+    status: 'approved',
+    appliedOn: '2026-12-05',
+    reviewedBy: 'Principal',
+  },
+  {
+    id: 'lv-2',
+    applicantId: 'tch-priya',
+    applicantRole: 'teacher',
+    applicantName: 'Priya Sharma',
+    fromDate: '2026-12-30',
+    toDate: '2026-12-31',
+    reason: 'Outstation travel',
+    leaveType: 'Earned Leave',
+    status: 'pending',
+    appliedOn: '2026-12-11',
+  },
+  {
+    id: 'lv-3',
+    applicantId: 'stu-aarav',
+    applicantRole: 'student',
+    applicantName: 'Aarav Sharma',
+    studentId: 'stu-aarav',
+    fromDate: '2026-12-04',
+    toDate: '2026-12-04',
+    reason: 'Seasonal fever and doctor checkup',
+    leaveType: 'Medical Leave',
+    status: 'approved',
+    appliedOn: '2026-12-04',
+    reviewedBy: 'Priya Sharma',
+  },
+];
