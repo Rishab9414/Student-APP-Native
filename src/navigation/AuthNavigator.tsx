@@ -24,7 +24,11 @@ export function useAuthNavigationGuard() {
     if (!isHydrated) return;
 
     const first = segments[0];
-    const inAuthGroup = first === 'splash' || first === 'onboarding' || first === 'login';
+    const inAuthGroup =
+      first === 'splash' ||
+      first === 'onboarding' ||
+      first === 'login' ||
+      first === 'forgot-password';
 
     if (!session) {
       if (!hasOnboarded && first !== 'onboarding' && first !== 'splash') {

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import {
+  CheckCircle2,
   CreditCard,
   Download,
   FileText,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { ENDPOINTS } from '@/api/endpoints';
+import { APP_CONFIG, DATA_SOURCE } from '@/config/environment';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { ChildSelector } from '@/components/ui/ChildSelector';
 import { SuccessModal } from '@/components/ui/ConfirmationModal';
@@ -26,7 +28,6 @@ import { CustomInput } from '@/components/ui/CustomInput';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorView } from '@/components/ui/ErrorView';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
-import { DATA_SOURCE } from '@/config/environment';
 import { BrandColors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
 import { navigateToScreenKey } from '@/navigation/ScreenRegistry';
 import { erpApi, feeService } from '@/services';
@@ -166,6 +167,7 @@ export default function FeesScreen() {
 
   // Receipt detail modal
   const [receiptDetail, setReceiptDetail] = useState<Record<string, unknown> | null>(null);
+  const [receiptPayment, setReceiptPayment] = useState<FeePaymentItem | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const studentIdParam = role === 'parent' ? selectedChildId ?? undefined : undefined;
@@ -306,6 +308,7 @@ export default function FeesScreen() {
         feeMode === 'monthly'
           ? await erpApi.fees.getMonthlyReceipt(cid)
           : await erpApi.fees.getTermReceipt(cid);
+      setReceiptPayment(payment);
       setReceiptDetail(detail);
     } catch (err) {
       Alert.alert(
@@ -665,26 +668,224 @@ export default function FeesScreen() {
         onRequestClose={() => setReceiptDetail(null)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxHeight: '88%', maxWidth: 420, alignSelf: 'center', width: '100%' }]}>
             <View style={styles.cardTop}>
-              <Text style={styles.modalTitle}>Fee Receipt</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.receiptHeaderIcon}>
+                  <Receipt size={17} color={BrandColors.primary} />
+                </View>
+                <Text style={styles.modalTitle}>Fee Receipt</Text>
+              </View>
               <TouchableOpacity onPress={() => setReceiptDetail(null)} hitSlop={8}>
                 <X size={20} color={BrandColors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 260 }}>
-              {receiptDetail
-                ? Object.entries(receiptDetail)
-                    .filter(([, v]) => typeof v !== 'object' && v != null)
-                    .map(([k, v]) => (
-                      <View key={k} style={styles.receiptRow}>
-                        <Text style={styles.receiptKey}>{k.replace(/_/g, ' ')}</Text>
-                        <Text style={styles.receiptVal}>{String(v)}</Text>
+
+            {receiptDetail ? (() => {
+              const r = receiptDetail;
+              const schoolObj = (r.school as Record<string, unknown>) ?? {};
+              const studentObj = (r.student as Record<string, unknown>) ?? {};
+              const schoolName = String(
+                schoolObj.name ?? schoolObj.school_name ?? r.school_name ?? APP_CONFIG.schoolName
+              );
+              const academicYear = String(
+                r.academic_year_name ?? r.academic_year ?? APP_CONFIG.academicYear
+              );
+              const receiptNo = String(
+                r.receipt_no ?? receiptPayment?.receipt_no ?? `RCPT-${receiptPayment?.id ?? ''}`
+              );
+              const paidDate = String(
+                r.paid_date ?? r.payment_date ?? r.collected_at ?? r.paid_at ?? receiptPayment?.paid_at ?? '-'
+              );
+              const paymentMode = String(
+                r.payment_mode ?? r.payment_method ?? receiptPayment?.payment_mode ?? 'Online'
+              ).toUpperCase();
+              const refNo = r.reference_no ?? r.transaction_ref ?? receiptPayment?.reference_no;
+
+              const studentName = String(
+                studentObj.full_name ??
+                  r.student_name ??
+                  (([studentObj.first_name ?? r.first_name, studentObj.last_name ?? r.last_name]
+                    .filter(Boolean)
+                    .join(' ')) ||
+                    'Student')
+              );
+              const admissionNo = String(
+                studentObj.admission_no ?? r.admission_no ?? '-'
+              );
+              const className = String(studentObj.class_name ?? r.class_name ?? '');
+              const sectionName = String(studentObj.section_name ?? r.section_name ?? '');
+              const classDisplay = [className, sectionName].filter(Boolean).join(' - ') || '-';
+
+              const rawPeriods =
+                (Array.isArray(r.months_paid) ? r.months_paid : null) ??
+                (Array.isArray(r.months) ? r.months : null) ??
+                (Array.isArray(r.terms) ? r.terms : null) ??
+                (Array.isArray(r.month_names) ? r.month_names : null) ??
+                [];
+              const periodLabels = rawPeriods.map((p) =>
+                typeof p === 'object' && p !== null
+                  ? String(
+                      (p as Record<string, unknown>).month_name ??
+                        (p as Record<string, unknown>).term_name ??
+                        (p as Record<string, unknown>).name ??
+                        ''
+                    )
+                  : String(p)
+              ).filter(Boolean);
+
+              const lineItems =
+                (Array.isArray(r.items) ? r.items : null) ??
+                (Array.isArray(r.line_items) ? r.line_items : null) ??
+                (Array.isArray(r.heads) ? r.heads : null) ??
+                [];
+
+              const grossAmt = Number(r.gross_amount ?? r.total_amount ?? 0);
+              const fineAmt = Number(r.fine_amount ?? 0);
+              const discountAmt = Number(r.discount_amount ?? r.concession_amount ?? 0);
+              const paidAmt = Number(
+                r.paid_amount ?? r.net_payable ?? r.net_amount ?? r.amount ?? receiptPayment?.amount ?? 0
+              );
+
+              return (
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                  {/* School & Status Banner */}
+                  <View style={styles.rcptBanner}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rcptSchoolName}>{schoolName}</Text>
+                      <Text style={styles.rcptSubText}>Session: {academicYear}</Text>
+                    </View>
+                    <View style={styles.rcptPaidPill}>
+                      <CheckCircle2 size={13} color={BrandColors.success} />
+                      <Text style={styles.rcptPaidText}>PAID</Text>
+                    </View>
+                  </View>
+
+                  {/* Receipt No & Date */}
+                  <View style={styles.rcptMetaGrid}>
+                    <View style={styles.rcptMetaBox}>
+                      <Text style={styles.rcptMetaLbl}>Receipt No.</Text>
+                      <Text style={styles.rcptMetaVal}>{receiptNo}</Text>
+                    </View>
+                    <View style={styles.rcptMetaBox}>
+                      <Text style={styles.rcptMetaLbl}>Payment Date</Text>
+                      <Text style={styles.rcptMetaVal}>{paidDate}</Text>
+                    </View>
+                  </View>
+
+                  {/* Student Info */}
+                  <View style={styles.rcptSection}>
+                    <Text style={styles.rcptSectionTitle}>Student Details</Text>
+                    <View style={styles.receiptRow}>
+                      <Text style={styles.receiptKey}>Student Name</Text>
+                      <Text style={styles.receiptVal}>{studentName}</Text>
+                    </View>
+                    <View style={styles.receiptRow}>
+                      <Text style={styles.receiptKey}>Admission No.</Text>
+                      <Text style={styles.receiptVal}>{admissionNo}</Text>
+                    </View>
+                    <View style={[styles.receiptRow, { borderBottomWidth: 0 }]}>
+                      <Text style={styles.receiptKey}>Class & Section</Text>
+                      <Text style={styles.receiptVal}>{classDisplay}</Text>
+                    </View>
+                  </View>
+
+                  {/* Months / Terms Paid */}
+                  {periodLabels.length > 0 ? (
+                    <View style={styles.rcptSection}>
+                      <Text style={styles.rcptSectionTitle}>
+                        {feeMode === 'monthly' ? 'Months Covered' : 'Terms Covered'}
+                      </Text>
+                      <View style={styles.rcptPeriodRow}>
+                        {periodLabels.map((lbl, i) => (
+                          <View key={`${lbl}-${i}`} style={styles.rcptPeriodPill}>
+                            <Text style={styles.rcptPeriodText}>{lbl}</Text>
+                          </View>
+                        ))}
                       </View>
-                    ))
-                : null}
-            </ScrollView>
-            <CustomButton title="Close" onPress={() => setReceiptDetail(null)} />
+                    </View>
+                  ) : null}
+
+                  {/* Fee Breakdown */}
+                  {lineItems.length > 0 ? (
+                    <View style={styles.rcptSection}>
+                      <Text style={styles.rcptSectionTitle}>Fee Breakdown</Text>
+                      {lineItems.map((it, idx) => {
+                        const row = it as Record<string, unknown>;
+                        const headName = String(
+                          row.fee_head_name ?? row.head_name ?? row.name ?? row.title ?? `Fee Item ${idx + 1}`
+                        );
+                        const amt = Number(row.paid_amount ?? row.net_amount ?? row.amount ?? 0);
+                        return (
+                          <View
+                            key={idx}
+                            style={[
+                              styles.receiptRow,
+                              idx === lineItems.length - 1 && { borderBottomWidth: 0 },
+                            ]}
+                          >
+                            <Text style={styles.receiptKey}>{headName}</Text>
+                            <Text style={styles.receiptVal}>{formatINR(amt)}</Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+
+                  {/* Payment Summary */}
+                  <View style={styles.rcptTotalBox}>
+                    {grossAmt > 0 ? (
+                      <View style={styles.rcptTotalRow}>
+                        <Text style={styles.rcptTotalLbl}>Gross Amount</Text>
+                        <Text style={styles.rcptTotalSubVal}>{formatINR(grossAmt)}</Text>
+                      </View>
+                    ) : null}
+                    {fineAmt > 0 ? (
+                      <View style={styles.rcptTotalRow}>
+                        <Text style={styles.rcptTotalLbl}>Late Fine</Text>
+                        <Text style={[styles.rcptTotalSubVal, { color: BrandColors.warning }]}>
+                          +{formatINR(fineAmt)}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {discountAmt > 0 ? (
+                      <View style={styles.rcptTotalRow}>
+                        <Text style={styles.rcptTotalLbl}>Concession / Discount</Text>
+                        <Text style={[styles.rcptTotalSubVal, { color: BrandColors.success }]}>
+                          -{formatINR(discountAmt)}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.rcptDivider} />
+                    <View style={styles.rcptTotalRow}>
+                      <Text style={styles.rcptGrandLbl}>Total Paid</Text>
+                      <Text style={styles.rcptGrandVal}>{formatINR(paidAmt)}</Text>
+                    </View>
+                    <Text style={styles.rcptModeNote}>
+                      Paid via {paymentMode}
+                      {refNo ? ` • Ref: ${String(refNo)}` : ''}
+                    </Text>
+                  </View>
+                </ScrollView>
+              );
+            })() : null}
+
+            <View style={styles.modalActions}>
+              {receiptPayment ? (
+                <CustomButton
+                  title="Download PDF"
+                  variant="outline"
+                  onPress={() => handleDownloadPdf(receiptPayment)}
+                  icon={<Download size={15} color={BrandColors.primary} />}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              <CustomButton
+                title="Close"
+                onPress={() => setReceiptDetail(null)}
+                style={{ flex: 1 }}
+              />
+            </View>
           </View>
         </View>
       </Modal>
@@ -810,5 +1011,79 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
     flex: 1,
   },
-  receiptVal: { fontSize: 12, fontWeight: '600', color: BrandColors.primary, flex: 1, textAlign: 'right' },
+  receiptVal: { fontSize: 12.5, fontWeight: '600', color: BrandColors.primary, flex: 1, textAlign: 'right' },
+  receiptHeaderIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: BrandColors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rcptBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: BrandColors.primarySoft,
+    borderRadius: Radius.md,
+    padding: 12,
+    gap: 8,
+  },
+  rcptSchoolName: { fontSize: 14.5, fontWeight: '800', color: BrandColors.primary },
+  rcptSubText: { fontSize: 12, color: BrandColors.textSecondary, marginTop: 2 },
+  rcptPaidPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: BrandColors.successSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+  },
+  rcptPaidText: { fontSize: 11, fontWeight: '800', color: BrandColors.success },
+  rcptMetaGrid: { flexDirection: 'row', gap: 8 },
+  rcptMetaBox: {
+    flex: 1,
+    backgroundColor: BrandColors.background,
+    borderRadius: Radius.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: BrandColors.divider,
+  },
+  rcptMetaLbl: { fontSize: 11, color: BrandColors.textSecondary },
+  rcptMetaVal: { fontSize: 13, fontWeight: '700', color: BrandColors.primary, marginTop: 2 },
+  rcptSection: {
+    backgroundColor: BrandColors.background,
+    borderRadius: Radius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: BrandColors.divider,
+    gap: 4,
+  },
+  rcptSectionTitle: { fontSize: 12, fontWeight: '700', color: BrandColors.textSecondary, marginBottom: 4 },
+  rcptPeriodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  rcptPeriodPill: {
+    backgroundColor: BrandColors.card,
+    borderWidth: 1,
+    borderColor: BrandColors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+  },
+  rcptPeriodText: { fontSize: 12, fontWeight: '600', color: BrandColors.primary },
+  rcptTotalBox: {
+    backgroundColor: '#F6F9FD',
+    borderRadius: Radius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: BrandColors.border,
+    gap: 6,
+  },
+  rcptTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rcptTotalLbl: { fontSize: 12.5, color: BrandColors.textSecondary },
+  rcptTotalSubVal: { fontSize: 12.5, fontWeight: '600', color: BrandColors.primary },
+  rcptDivider: { height: 1, backgroundColor: BrandColors.border, marginVertical: 2 },
+  rcptGrandLbl: { fontSize: 14.5, fontWeight: '800', color: BrandColors.primary },
+  rcptGrandVal: { fontSize: 17, fontWeight: '800', color: BrandColors.success },
+  rcptModeNote: { fontSize: 11.5, color: BrandColors.textSecondary, marginTop: 2 },
 });

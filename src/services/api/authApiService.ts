@@ -112,7 +112,33 @@ function mapErpUserToProfile(data: ErpLoginResponseData): {
   };
 }
 
-export const authApiService: AuthService = {
+export const authApiService: AuthService & {
+  changePassword: (payload: {
+    current_password: string;
+    new_password: string;
+  }) => Promise<{ changed: boolean }>;
+  requestPasswordReset: (email: string) => Promise<unknown>;
+  confirmPasswordReset: (payload: { token: string; new_password: string }) => Promise<unknown>;
+  forgotPasswordSendOtp: (payload: {
+    username: string;
+    date_of_birth: string;
+    father_name?: string | null;
+  }) => Promise<{
+    otp_sent: boolean;
+    otp_token: string;
+    role_type?: string;
+    masked_phone?: string;
+    test_otp?: string;
+  }>;
+  forgotPasswordVerifyOtp: (payload: {
+    otp_token: string;
+    otp_code: string;
+  }) => Promise<{ verified: boolean; otp_token: string }>;
+  forgotPasswordReset: (payload: {
+    otp_token: string;
+    new_password: string;
+  }) => Promise<{ reset: boolean }>;
+} = {
   async login(credentials: LoginCredentials) {
     const payload = {
       email: credentials.email.trim(),
@@ -128,7 +154,7 @@ export const authApiService: AuthService = {
     const mapped = mapErpUserToProfile(res.data.data);
 
     await tokenStore.setAuthTokens(mapped.session.token, mapped.session.campusId);
-    await sessionStorage.saveSession(JSON.stringify(mapped.session));
+    await sessionStorage.saveSession(JSON.stringify(mapped));
     return mapped;
   },
 
@@ -148,15 +174,107 @@ export const authApiService: AuthService = {
   async getCurrentUser() {
     const token = await tokenStore.getAccessToken();
     if (!token) return null;
+
+    let cached: { session: AuthSession; user: AnyUserProfile } | null = null;
+    try {
+      const raw = await sessionStorage.getSession();
+      if (raw) {
+        const parsed = JSON.parse(raw) as { session?: AuthSession; user?: AnyUserProfile };
+        if (parsed?.session && parsed?.user) {
+          cached = { session: parsed.session, user: parsed.user };
+        }
+      }
+    } catch {
+      cached = null;
+    }
+
     try {
       const res = await apiClient.get<ApiEnvelope<ErpLoginResponseData>>(ENDPOINTS.AUTH.ME);
-      return mapErpUserToProfile(res.data.data);
-    } catch {
-      return null;
+      const data = res.data?.data;
+      if (data && data.user && data.active_membership) {
+        const mapped = mapErpUserToProfile({
+          ...data,
+          access_token: data.access_token || token,
+        });
+        await sessionStorage.saveSession(JSON.stringify(mapped));
+        return mapped;
+      }
+      return cached;
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 401) {
+        await tokenStore.clear();
+        await sessionStorage.clearSession();
+        return null;
+      }
+      return cached;
     }
   },
 
   async getDemoAccounts(): Promise<DemoAccountInfo[]> {
     return [];
+  },
+
+  async changePassword(payload: { current_password: string; new_password: string }) {
+    const res = await apiClient.post<ApiEnvelope<{ changed: boolean }>>(
+      ENDPOINTS.AUTH.PASSWORD_CHANGE,
+      payload
+    );
+    return res.data?.data ?? { changed: true };
+  },
+
+  async requestPasswordReset(email: string) {
+    const res = await apiClient.post<ApiEnvelope<unknown>>(ENDPOINTS.AUTH.PASSWORD_RESET_REQUEST, {
+      email: email.trim(),
+    });
+    return res.data?.data;
+  },
+
+  async confirmPasswordReset(payload: { token: string; new_password: string }) {
+    const res = await apiClient.post<ApiEnvelope<unknown>>(
+      ENDPOINTS.AUTH.PASSWORD_RESET_CONFIRM,
+      payload
+    );
+    return res.data?.data;
+  },
+
+  async forgotPasswordSendOtp(payload: {
+    username: string;
+    date_of_birth: string;
+    father_name?: string | null;
+  }) {
+    const res = await apiClient.post<
+      ApiEnvelope<{
+        otp_sent: boolean;
+        otp_token: string;
+        role_type?: string;
+        masked_phone?: string;
+        test_otp?: string;
+      }>
+    >(ENDPOINTS.AUTH.FORGOT_SEND_OTP, {
+      username: payload.username.trim(),
+      date_of_birth: payload.date_of_birth.trim(),
+      father_name: payload.father_name?.trim() || undefined,
+    });
+    return res.data.data;
+  },
+
+  async forgotPasswordVerifyOtp(payload: { otp_token: string; otp_code: string }) {
+    const res = await apiClient.post<ApiEnvelope<{ verified: boolean; otp_token: string }>>(
+      ENDPOINTS.AUTH.FORGOT_VERIFY_OTP,
+      {
+        otp_token: payload.otp_token,
+        otp_code: payload.otp_code.trim(),
+      }
+    );
+    return res.data.data;
+  },
+
+  async forgotPasswordReset(payload: { otp_token: string; new_password: string }) {
+    const res = await apiClient.post<ApiEnvelope<{ reset: boolean }>>(
+      ENDPOINTS.AUTH.FORGOT_RESET,
+      payload
+    );
+    return res.data.data;
   },
 };

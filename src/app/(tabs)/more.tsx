@@ -43,7 +43,13 @@ export default function MoreScreen() {
     <View style={styles.root}>
       <AppHeader
         title="More"
-        subtitle={user?.name}
+        subtitle={`${user?.name ? `${user.name} • ` : ''}${
+          role === 'student'
+            ? 'Student Dashboard'
+            : role === 'teacher'
+              ? 'Teacher Dashboard'
+              : 'Parent Dashboard'
+        }`}
         unreadCount={unreadNotifications}
         onNotificationPress={() => navigateToScreenKey('notifications')}
       />

@@ -787,13 +787,6 @@ export default function DynamicDashboardScreen() {
       <AppHeader
         title="GyanTutor"
         erpBrand
-        subtitle={
-          role === 'student'
-            ? 'Student Dashboard'
-            : role === 'teacher'
-              ? 'Teacher Dashboard'
-              : 'Parent Dashboard'
-        }
         avatarInitials={avatarInitials}
         showMenu
         unreadCount={unreadNotifications}

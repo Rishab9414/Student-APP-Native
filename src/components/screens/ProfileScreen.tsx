@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Image,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -14,14 +16,18 @@ import {
   BookOpen,
   Briefcase,
   GraduationCap,
+  KeyRound,
   LogOut,
   Phone,
   User,
   Users,
+  X,
 } from 'lucide-react-native';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { ChildSelector } from '@/components/ui/ChildSelector';
+import { SuccessModal } from '@/components/ui/ConfirmationModal';
 import { CustomButton } from '@/components/ui/CustomButton';
+import { CustomInput } from '@/components/ui/CustomInput';
 import { ErrorView } from '@/components/ui/ErrorView';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { DATA_SOURCE } from '@/config/environment';
@@ -88,6 +94,53 @@ export function ProfileScreen() {
   const [familyData, setFamilyData] = useState<Record<string, unknown> | null>(null);
   const [teacherScope, setTeacherScope] = useState<Record<string, unknown> | null>(null);
   const [teacherHr, setTeacherHr] = useState<Record<string, unknown> | null>(null);
+
+  // Change Password modal state
+  const [showChangePwd, setShowChangePwd] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [changingPwd, setChangingPwd] = useState(false);
+  const [pwdSuccess, setPwdSuccess] = useState(false);
+
+  const handleOpenChangePassword = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPwdError(null);
+    setShowChangePwd(true);
+  };
+
+  const handleSubmitChangePassword = async () => {
+    setPwdError(null);
+    if (!currentPassword.trim()) {
+      setPwdError('Current password is required.');
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setPwdError('New password must be between 8 and 128 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError('New password and confirm password do not match.');
+      return;
+    }
+
+    setChangingPwd(true);
+    try {
+      await erpApi.auth.changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setShowChangePwd(false);
+      setPwdSuccess(true);
+    } catch (e: unknown) {
+      setPwdError(e instanceof Error ? e.message : 'Unable to change password.');
+    } finally {
+      setChangingPwd(false);
+    }
+  };
 
   const loadProfile = useCallback(async () => {
     setError(null);
@@ -672,6 +725,13 @@ export function ProfileScreen() {
             ) : null}
 
             <CustomButton
+              title="Change Password"
+              variant="outline"
+              onPress={handleOpenChangePassword}
+              icon={<KeyRound size={18} color={BrandColors.primary} />}
+            />
+
+            <CustomButton
               title="Logout"
               variant="danger"
               onPress={handleLogout}
@@ -680,6 +740,71 @@ export function ProfileScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* Change Password Modal */}
+      <Modal
+        visible={showChangePwd}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowChangePwd(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Change Password</Text>
+              <TouchableOpacity onPress={() => setShowChangePwd(false)} hitSlop={8}>
+                <X size={20} color={BrandColors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <CustomInput
+              label="Current Password"
+              placeholder="Enter current password"
+              secureTextEntry
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+            />
+            <CustomInput
+              label="New Password"
+              placeholder="Min 8 characters"
+              secureTextEntry
+              value={newPassword}
+              onChangeText={setNewPassword}
+            />
+            <CustomInput
+              label="Confirm New Password"
+              placeholder="Re-enter new password"
+              secureTextEntry
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
+
+            {pwdError ? <Text style={styles.pwdErrorText}>{pwdError}</Text> : null}
+
+            <View style={styles.modalActions}>
+              <CustomButton
+                title="Cancel"
+                variant="outline"
+                onPress={() => setShowChangePwd(false)}
+                style={{ flex: 1 }}
+              />
+              <CustomButton
+                title="Update"
+                loading={changingPwd}
+                onPress={handleSubmitChangePassword}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <SuccessModal
+        visible={pwdSuccess}
+        title="Password Changed"
+        message="Your password has been updated successfully."
+        onClose={() => setPwdSuccess(false)}
+      />
     </View>
   );
 }
@@ -794,4 +919,24 @@ const styles = StyleSheet.create({
   guardianInfo: { flex: 1, gap: 6 },
   divider: { height: 1, backgroundColor: BrandColors.divider, marginVertical: 4 },
   emptyMeta: { fontSize: 12.5, color: BrandColors.textMuted, fontStyle: 'italic' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: BrandColors.overlay,
+    justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  modalCard: {
+    backgroundColor: BrandColors.card,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: { fontSize: 17, fontWeight: '700', color: BrandColors.primary },
+  pwdErrorText: { fontSize: 12.5, fontWeight: '600', color: BrandColors.danger },
+  modalActions: { flexDirection: 'row', gap: Spacing.md, marginTop: 4 },
 });

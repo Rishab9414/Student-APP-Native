@@ -14,6 +14,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -40,8 +41,8 @@ export default function LoginScreen() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: 'meenakshi.sundaram@demo.school',
-      password: 'Password@123',
+      email: '',
+      password: '',
     },
   });
 
@@ -68,10 +69,16 @@ export default function LoginScreen() {
     >
       <SafeAreaView style={styles.safe}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
           style={styles.flex}
         >
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            showsVerticalScrollIndicator={false}
+          >
             <View style={styles.topSpacer} />
 
             <View style={styles.card}>
@@ -125,6 +132,13 @@ export default function LoginScreen() {
                   )}
                 />
 
+                <TouchableOpacity
+                  style={styles.forgotLinkWrap}
+                  onPress={() => router.push('/forgot-password' as never)}
+                >
+                  <Text style={styles.forgotLinkText}>Forgot Password?</Text>
+                </TouchableOpacity>
+
                 {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
                 <CustomButton
@@ -160,7 +174,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   topSpacer: {
-    height: 180,
+    flex: 1,
+    minHeight: 36,
   },
   card: {
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
@@ -193,5 +208,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     padding: Spacing.sm,
     borderRadius: Radius.sm,
+  },
+  forgotLinkWrap: {
+    alignSelf: 'flex-end',
+    marginTop: -4,
+  },
+  forgotLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: BrandColors.primary,
   },
 });

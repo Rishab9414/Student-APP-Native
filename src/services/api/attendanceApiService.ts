@@ -156,4 +156,26 @@ export const attendanceApiService = {
     );
     return data.data ?? {};
   },
+
+  async teacherMyCheckIn(payload: {
+    latitude: number;
+    longitude: number;
+  }): Promise<Record<string, unknown>> {
+    const { data } = await apiClient.post<ApiEnvelope<Record<string, unknown>>>(
+      ENDPOINTS.ATTENDANCE.TEACHERS_MY_CHECK_IN,
+      payload
+    );
+    return data.data ?? {};
+  },
+
+  async teacherMyCheckOut(payload: {
+    latitude: number;
+    longitude: number;
+  }): Promise<Record<string, unknown>> {
+    const { data } = await apiClient.post<ApiEnvelope<Record<string, unknown>>>(
+      ENDPOINTS.ATTENDANCE.TEACHERS_MY_CHECK_OUT,
+      payload
+    );
+    return data.data ?? {};
+  },
 };

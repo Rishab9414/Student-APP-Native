@@ -51,6 +51,7 @@ export const examinationService = examinationMockService;
 export const notificationService = notificationMockService;
 
 export const erpApi = {
+  auth: authApiService,
   student: studentErpApi,
   parent: parentErpApi,
   teacher: teacherErpApi,

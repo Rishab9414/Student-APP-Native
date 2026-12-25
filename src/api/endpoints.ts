@@ -9,6 +9,9 @@ export const ENDPOINTS = {
     PASSWORD_CHANGE: '/auth/password/change',
     PASSWORD_RESET_REQUEST: '/auth/password/reset-request',
     PASSWORD_RESET_CONFIRM: '/auth/password/reset-confirm',
+    FORGOT_SEND_OTP: '/auth/forgot-password/send-otp',
+    FORGOT_VERIFY_OTP: '/auth/forgot-password/verify-otp',
+    FORGOT_RESET: '/auth/forgot-password/reset',
     PUSH_REGISTER: '/mobile/push/register',
   },
   STUDENT: {
@@ -113,6 +116,8 @@ export const ENDPOINTS = {
     NOTIFICATIONS: '/attendance/notifications',
     TEACHERS_ROSTER: '/attendance/teachers',
     TEACHERS_MY: '/attendance/teachers/my',
+    TEACHERS_MY_CHECK_IN: '/attendance/teachers/my/check-in',
+    TEACHERS_MY_CHECK_OUT: '/attendance/teachers/my/check-out',
     TEACHERS_MARK: '/attendance/teachers/mark',
     TEACHERS_RECORDS: '/attendance/teachers/records',
     TEACHERS_REPORT: '/attendance/teachers/report',

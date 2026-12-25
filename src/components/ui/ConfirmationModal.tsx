@@ -87,9 +87,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: BrandColors.overlay,
     justifyContent: 'center',
-    padding: Spacing.xl,
+    alignItems: 'center',
+    padding: Spacing.lg,
   },
   card: {
+    width: '100%',
+    maxWidth: 380,
     backgroundColor: BrandColors.card,
     borderRadius: Radius.lg,
     padding: Spacing.xl,
@@ -106,10 +109,12 @@ const styles = StyleSheet.create({
   },
   title: {
     ...Typography.h3,
+    flexShrink: 1,
   },
   message: {
     ...Typography.body,
     color: BrandColors.textSecondary,
+    flexShrink: 1,
   },
   centered: {
     textAlign: 'center',
@@ -123,6 +128,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   fullBtn: {
+    width: '100%',
     marginTop: Spacing.sm,
   },
 });
